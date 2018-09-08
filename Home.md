@@ -6,18 +6,81 @@ You first need a project, yep! hehe you need code. Start learning a new tool lik
 
 Then… **where can I apply Rx?**
 
-Nice, *Rx* is like a supercharged-callback (worst explanation ever, but perfect to identify where to apply it). Then, anywhere than a callback is used is a place where you can apply *Rx*. Also, if you are just using the callback to do some direct action then applying *Rx* might not simplify or clarify anything. You need a second criteria, find **callbacks composition**. Ok, this second point is a bit more confusing, also *callback* composition is so complex that maybe you have avoided it without realizing it, so maybe you don't have many cases in your current codebase, at least not explicit written cases. For example, `btn.click + input.valueChange` events is a good place to combine events, but you usually avoid it accessing the `input.value` directly when the `btn.click` event is fired. Will see later how to create a stream that combines those event. Some common examples of event compositions are:
+Nice, *Rx* is like a supercharged-callback (worst explanation ever, but perfect to identify where to apply it). Then, wherever a callback is used you can apply *Rx* instead. Also, if you are just using the callback to do some direct action then applying *Rx* might not simplify or clarify anything. You need a second criteria, find **callbacks composition**. Ok, this second point is a bit more confusing, also *callback* composition is so complex that maybe you have avoided it without realizing it, so maybe you don't have many cases in your current codebase, at least not explicit written cases. For example, `btn.click + input.valueChange` is a common case of event composition, but you usually avoid it accessing the `input.value` directly when the `btn.click` event is fired, so the unique apparent event involved is `btn.click`. Some common examples of event compositions are:
 * get the last value change when the user clicks
 * request data when the user click cancelling previous request
 * refresh the table periodically using the last available data
 * reveal a page when various asynchronous task completes
 * combine various request into a unique response
 
-The bottom line is **identify composition of callbacks in your code base** and migrate them to *Rx*.
+The bottom line is **identify the composition of callbacks in your code base** and migrate them to *Rx*.
 
 The rest of this document I'll describe how to migrate specific cases to *Rx*. This might also help to identify those *callbacks* in your codebase.
 
+## Callbacks
+
+I start explaining how to map *raw* callbacks to *Rx* to also take advantage and explain the *Rx* equivalent types.
+
+Callbacks can be categorized in
+* callback that can be called only once and has no value, we name it **completable** type
+* callback that can be called one and only one time with values of type `T`, we name it **single** type
+* callback that can be called 0 or many times with values of type `T`, we name it **observable** type
+
+The are two more types, `Maybe` and `Flowable` but we'll skip it for now to try to be less verbose. I think it is enought with this types. Just one important note, **you cannot use `nulls` throught `Rx`**, yep! this was an important change between `RxJava1` and `RxJava2` that should made or our code and the lib code better.
+
+### Completable
+
+    void fooCompletable(Runnable success) {…}
+    fooCompletable(() -> console.log("success"));
+
+This kind of callback without value and only called once at completion time are represented by the `io.reactivex.Completable` type.
+
+    // Wrap it using…
+    Completable fooCompletable = Completable.create(em -> fooCompletable(em::onComplete));
+
+    // if the `fooCompletable` method is in your code, you can add or replace it with…
+    Completable fooCompletable() { return Completable.create(em -> fooCompletable(em::onComplete)); }
+
+    // and consume it with…
+    fooCompletable.subscribe(() -> console.log("success"));
+
+### Single  
+
+    void fooResponse(Consumer<String> once) {…}
+    fooResponse(n -> console.log("once " + n));
+
+This callback returns one element. This is a pretty common wrapper, you'll probably already realized, but this is equivalent to the JDK `CompletableFuture` or the JS `Promise`. Not exactly the same because `Rx` is not [opinionated](https://staltz.com/promises-are-not-neutral-enough.html), but we leave that for later. Wrap it using:
+
+    // Wrap it using…
+    Single<String> fooResponse = Single.create(em -> fooResponse(em::onSuccess));
+
+    // if the `fooResponse` method is in your code, you can add or replace it with…
+    Single<String> fooResponse() { return Single.create(em -> fooResponse(em::onSuccess)); }
+
+    // and consume it with…
+    fooResponse.subscribe(n -> console.log("once " + n));
+
+### Observable
+
+    RegistrationHandler fooListener(Consumer<String> each) {…}
+    RegistrationHandler subscription = fooStream(n -> console.log("each " + n));
+
+This is the most important type, this will wrap a stream of events wich is where `Rx` shine! composing stream of events. Note that now we have added the registration handler, actualy the previous types also support it, but are less important because it unsubscribed anyway as soon as it completes. But in this case, it can live forever so the subscription lifecycle is very important.
+
+    // Wrap it using…
+    Observable<String> fooListener = Observable.create(em -> em.setCancellable(fooListener(em::onNext)::remove));
+
+    // if the `fooListener` method is in your code, you can add or replace it with…
+    static Observable<String> fooListener() {
+        return Observable.create(em -> em.setCancellable(fooListener(em::onNext)::remove));
+    }
+
+    // and consume it with…
+    Disposable subscription = fooListener.subscribe(n -> console.log("each " + n));
+
 ## UI Events
+
+This project adds a lot of helpers to create streams of UI events divided by modules.
 
 ## Requests
 
