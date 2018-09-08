@@ -92,3 +92,44 @@ This project adds a lot of helpers to create streams of UI events divided by mod
 ## Schedulers
 
 ## Other
+
+## Comparison
+
+|              | Callbacks | Rx   | CompletableFuture | Promise |
+| ------------ | --------- | ---- | ----------------- | ------- |
+| sync/async   | both      | both | both              | async   |
+| eager/lazy   | eager     | both | eager             | eager   |
+| subscription | yes       | yes  | yes               | no      |
+| operators    | no        | alot | few               | few     |
+| extensible   | n/a       | yes  | no                | no      |
+
+sync/async: if the callback can be called synchronous or ansynchronous. This might have usability or performance implications, it really depends on the situations but in any case being non opinionated is better.
+
+eager/lazy: if the source start working only when the callback is added or not. Againg this might be better or worst depending on the use case, it might be useful or it might improve performance, but it depends in each use case. Supporting both option in an non opinionated API is the again the best solution.
+
+subscription: if the callback can be canceled, and also that combination automatically chain this subscription. I.e. if you have A and B and you combine them in a C type, if you unsubscribe C then A and B should be handled accordly.
+
+operators: this is directly related to productivity. Once you have the callback as one of this types, how many options do you have? the more you have the better.
+
+extensible: similar to operator but, if you decide to create a new one, how dificult is to create and apply it.
+
+I personally hate the CompletableFuture API, specially compared to RxJava, so here there are some examples:
+
+         // the simplest instantiation, using already available values
+         CompletableFuture<String> cDone = CompletableFuture.completedFuture("done");
+         Single<String> sDone = Single.just("done");
+         Single<String> sDone2 = Single.fromFuture(cDone); // yep, you can wrap it using this
+         // but note that Future doesn't work in GWT by default, bc requires blocking! actually
+         // this is bad even for JVM code bc CompletableFuture always forces to block to detect
+         // the Future completion bc the Future has no callback API to notify the completion! 👎
+
+
+         // this weird API exposes an async but eagerly created operation without value
+         CompletableFuture<Void> weirdAsyncOp = CompletableFuture.runAsync(() -> out.println("done"));
+         // in Rx you need various steps, but IMO is much much clear and explicit what you are trying to do
+         Completable lazyAction = Completable.fromAction(() -> out.println("done"));
+         // you have defined your lazy action and now you explicitly said that you want it in other thread
+         Completable lazyAsyncAction = lazyAction.subscribeOn(Schedulers.newThread());
+         // NOTE! that in this line the weirdAsyncOp has already been evaluated, but the Rx actions aren't!
+         // this powerful difference should be noted! you need to subscribe to fire it up!
+         lazyAsyncAction.subscribe();
