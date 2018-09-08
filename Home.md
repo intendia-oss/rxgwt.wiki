@@ -22,11 +22,13 @@ The rest of this document I'll describe how to migrate specific cases to *Rx*. T
 I start explaining how to map *raw* callbacks to *Rx* to also take advantage and explain the *Rx* equivalent types.
 
 Callbacks can be categorized in
-* called only once and has no value, we name it **completable** type
-* called one and only one time with a value of type `T`, we name it **single** type
-* called zero or many times with values of type `T`, we name it **observable** type
+* called only once and has no value, we name it **Completable** type
+* called one and only one time with a value of type `T`, we name it **Single** type
+* called zero or many times with values of type `T`, we name it **Observable** type
 
-There are two more types, `Maybe` and `Flowable` but we'll skip it, for now, to try to be less verbose. I think it is enough with this types. Just one important note, **you cannot use `nulls` through `Rx`**, yep! this was an important change between `RxJava1` and `RxJava2` that should make or our code and the lib code better.
+Just one important note, **you cannot use `nulls` through `Rx`**, yep! this was an important change between `RxJava1` and `RxJava2` that should make or our code and the lib code better. There is another type called **Maybe** that you can use for example if you have a `Single` that might returns `null`. I'll skip it to try to be less verbose.
+
+Also, there is another type called `Flowable`, but I think we can avoid it for now as it adds some complex concept (backpressure) that doesn't help right now.
 
 ### Completable
 
@@ -49,7 +51,7 @@ This kind of callback without value and only called once at completion time are 
     void fooResponse(Consumer<String> once) {…}
     fooResponse(n -> console.log("once " + n));
 
-This callback returns always one and only one element and are presented by `io.reactivex.Single` type. This is a pretty common wrapper, you'll probably already realized, but this is equivalent to the JDK `CompletableFuture` or the JS `Promise`. Not exactly the same because `Rx` is not [opinionated](https://staltz.com/promises-are-not-neutral-enough.html), but we leave that for later. Wrap it using:
+This callback returns always one and only one element and are represented by `io.reactivex.Single` type. This is a pretty common wrapper, you'll probably already realized, but this is equivalent to the JDK `CompletableFuture` or the JS `Promise`. Not exactly the same because `Rx` is not [opinionated](https://staltz.com/promises-are-not-neutral-enough.html), but we leave that for later. Wrap it using:
 
     // Wrap it using…
     Single<String> fooResponse = Single.create(em -> fooResponse(em::onSuccess));
@@ -65,7 +67,7 @@ This callback returns always one and only one element and are presented by `io.r
     RegistrationHandler fooListener(Consumer<String> each) {…}
     RegistrationHandler subscription = fooStream(n -> console.log("each " + n));
 
-This is the most important type, this will wrap a stream of events which is where `Rx` shine! composing stream of events. Callbacks that can be called zero or many times can be represented by the `io.reactivex.Observable` type. Note that now we have added the registration handler, actually the previous types also support it, but are less important because it unsubscribed anyway as soon as it completes. But in this case, it can live forever so the subscription lifecycle is very important.
+This is the most important type, this will wrap a stream of events which is where `Rx` shine! composing stream of events. Callbacks that can be called zero or many times can be represented by the `io.reactivex.Observable` type. Note that now we have added the registration handler, actually, the previous types also support it, but are less important because it unsubscribed anyway as soon as it completes. But in this case, it can live forever so the subscription lifecycle is very important.
 
     // Wrap it using…
     Observable<String> fooListener = Observable.create(em -> em.setCancellable(fooListener(em::onNext)::remove));
