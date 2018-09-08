@@ -33,55 +33,67 @@ Also, there is another type called `Flowable`, but I think we can avoid it for n
 ### Completable
 This kind of callbacks that are called always one and only once time without value looks like this…
 
-    void fooCompletable(Runnable success) {…}
-    fooCompletable(() -> console.log("success"));
+```java
+void fooCompletable(Runnable success) {…}
+fooCompletable(() -> console.log("success"));
+```
 
 And can be replaced by the `Rx`type `io.reactivex.Completable`.
 
-    // Wrap it using…
-    Completable fooCompletable = Completable.create(em -> fooCompletable(em::onComplete));
+```java
+// Wrap it using…
+Completable fooCompletable = Completable.create(em -> fooCompletable(em::onComplete));
 
-    // if the `fooCompletable` method is in your code, you can add or replace it with…
-    Completable fooCompletable() { return Completable.create(em -> fooCompletable(em::onComplete)); }
+// if the `fooCompletable` method is in your code, you can add or replace it with…
+Completable fooCompletable() { return Completable.create(em -> fooCompletable(em::onComplete)); }
 
-    // and consume it with…
-    fooCompletable.subscribe(() -> console.log("success"));
+// and consume it with…
+fooCompletable.subscribe(() -> console.log("success"));
+```
 
 ### Single 
 This kind of callbacks that are called always one and only one time with a value of type `T` looks like this… 
 
-    void fooResponse(Consumer<String> once) {…}
-    fooResponse(n -> console.log("once " + n));
+```java
+void fooResponse(Consumer<String> once) {…}
+fooResponse(n -> console.log("once " + n));
+```
 
 And can be replaced by the `Rx` type `io.reactivex.Single<T>`. This is a pretty common wrapper, you'll probably already realized, but this is equivalent to the JDK `CompletableFuture` or the JS `Promise`. Not exactly the same because `Rx` is not [opinionated](https://staltz.com/promises-are-not-neutral-enough.html), but we leave that for later. Wrap it using:
 
-    // Wrap it using…
-    Single<String> fooResponse = Single.create(em -> fooResponse(em::onSuccess));
+```java
+// Wrap it using…
+Single<String> fooResponse = Single.create(em -> fooResponse(em::onSuccess));
 
-    // if the `fooResponse` method is in your code, you can add or replace it with…
-    Single<String> fooResponse() { return Single.create(em -> fooResponse(em::onSuccess)); }
+// if the `fooResponse` method is in your code, you can add or replace it with…
+Single<String> fooResponse() { return Single.create(em -> fooResponse(em::onSuccess)); }
 
-    // and consume it with…
-    fooResponse.subscribe(n -> console.log("once " + n));
+// and consume it with…
+fooResponse.subscribe(n -> console.log("once " + n));
+```
 
 ### Observable
 This kind of callbacks that are called zero or many time with values of type `T` looks like this…
 
-    RegistrationHandler fooListener(Consumer<String> each) {…}
-    RegistrationHandler subscription = fooStream(n -> console.log("each " + n));
+```java
+RegistrationHandler fooListener(Consumer<String> each) {…}
+RegistrationHandler subscription = fooStream(n -> console.log("each " + n));
+```
 
 And can be replaced by the `Rx` type `io.reactivex.Observable<T>`. This is the most important type, this will wrap a stream of events which is where `Rx` shine! composing stream of events. Note that now we have added the registration handler, actually, the previous types also support it but are less important because it unsubscribed anyway as soon as it completes. But in this case, it can live forever so the subscription lifecycle is very important.
 
-    // Wrap it using…
-    Observable<String> fooListener = Observable.create(em -> em.setCancellable(fooListener(em::onNext)::remove));
+```java
+// Wrap it using…
+Observable<String> fooListener = Observable.create(em -> em.setCancellable(fooListener(em::onNext)::remove));
 
-    // if the `fooListener` method is in your code, you can add or replace it with…
-    static Observable<String> fooListener() {
-        return Observable.create(em -> em.setCancellable(fooListener(em::onNext)::remove));
-    }
+// if the `fooListener` method is in your code, you can add or replace it with…
+static Observable<String> fooListener() {
+    return Observable.create(em -> em.setCancellable(fooListener(em::onNext)::remove));
+}
 
-    // and consume it with…
-    Disposable subscription = fooListener.subscribe(n -> console.log("each " + n));
+// and consume it with…
+Disposable subscription = fooListener.subscribe(n -> console.log("each " + n));
+```
 
 ## UI Events
 
@@ -115,21 +127,21 @@ extensible: similar to operator but, if you decide to create a new one, how difi
 
 I personally hate the CompletableFuture API, specially compared to RxJava, so here there are some examples:
 
-         // the simplest instantiation, using already available values
-         CompletableFuture<String> cDone = CompletableFuture.completedFuture("done");
-         Single<String> sDone = Single.just("done");
-         Single<String> sDone2 = Single.fromFuture(cDone); // yep, you can wrap it using this
-         // but note that Future doesn't work in GWT by default, bc requires blocking! actually
-         // this is bad even for JVM code bc CompletableFuture always forces to block to detect
-         // the Future completion bc the Future has no callback API to notify the completion! 👎
-
-
-         // this weird API exposes an async but eagerly created operation without value
-         CompletableFuture<Void> weirdAsyncOp = CompletableFuture.runAsync(() -> out.println("done"));
-         // in Rx you need various steps, but IMO is much much clear and explicit what you are trying to do
-         Completable lazyAction = Completable.fromAction(() -> out.println("done"));
-         // you have defined your lazy action and now you explicitly said that you want it in other thread
-         Completable lazyAsyncAction = lazyAction.subscribeOn(Schedulers.newThread());
-         // NOTE! that in this line the weirdAsyncOp has already been evaluated, but the Rx actions aren't!
-         // this powerful difference should be noted! you need to subscribe to fire it up!
-         lazyAsyncAction.subscribe();
+```java
+// the simplest instantiation, using already available values
+CompletableFuture<String> cDone = CompletableFuture.completedFuture("done");
+Single<String> sDone = Single.just("done");
+Single<String> sDone2 = Single.fromFuture(cDone); // yep, you can wrap it using this
+// but note that Future doesn't work in GWT by default, bc requires blocking! actually
+// this is bad even for JVM code bc CompletableFuture always forces to block to detect
+// the Future completion bc the Future has no callback API to notify the completion! 👎
+// this weird API exposes an async but eagerly created operation without value
+CompletableFuture<Void> weirdAsyncOp = CompletableFuture.runAsync(() -> out.println("done"));
+// in Rx you need various steps, but IMO is much much clear and explicit what you are trying to do
+Completable lazyAction = Completable.fromAction(() -> out.println("done"));
+// you have defined your lazy action and now you explicitly said that you want it in other thread
+Completable lazyAsyncAction = lazyAction.subscribeOn(Schedulers.newThread());
+// NOTE! that in this line the weirdAsyncOp has already been evaluated, but the Rx actions aren't!
+// this powerful difference should be noted! you need to subscribe to fire it up!
+lazyAsyncAction.subscribe();
+```
