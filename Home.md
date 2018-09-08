@@ -31,11 +31,12 @@ Just one important note, **you cannot use `nulls` through `Rx`**, yep! this was 
 Also, there is another type called `Flowable`, but I think we can avoid it for now as it adds some complex concept (backpressure) that doesn't help right now.
 
 ### Completable
+This kind of callbacks that are called always one and only once time without value looks like this…
 
     void fooCompletable(Runnable success) {…}
     fooCompletable(() -> console.log("success"));
 
-This kind of callback without value and only called once at completion time are represented by the `io.reactivex.Completable` type.
+And can be replaced by the `Rx`type `io.reactivex.Completable`.
 
     // Wrap it using…
     Completable fooCompletable = Completable.create(em -> fooCompletable(em::onComplete));
@@ -46,12 +47,13 @@ This kind of callback without value and only called once at completion time are 
     // and consume it with…
     fooCompletable.subscribe(() -> console.log("success"));
 
-### Single  
+### Single 
+This kind of callbacks that are called always one and only one time with a value of type `T` looks like this… 
 
     void fooResponse(Consumer<String> once) {…}
     fooResponse(n -> console.log("once " + n));
 
-This callback returns always one and only one element and are represented by `io.reactivex.Single` type. This is a pretty common wrapper, you'll probably already realized, but this is equivalent to the JDK `CompletableFuture` or the JS `Promise`. Not exactly the same because `Rx` is not [opinionated](https://staltz.com/promises-are-not-neutral-enough.html), but we leave that for later. Wrap it using:
+And can be replaced by the `Rx` type `io.reactivex.Single<T>`. This is a pretty common wrapper, you'll probably already realized, but this is equivalent to the JDK `CompletableFuture` or the JS `Promise`. Not exactly the same because `Rx` is not [opinionated](https://staltz.com/promises-are-not-neutral-enough.html), but we leave that for later. Wrap it using:
 
     // Wrap it using…
     Single<String> fooResponse = Single.create(em -> fooResponse(em::onSuccess));
@@ -63,11 +65,12 @@ This callback returns always one and only one element and are represented by `io
     fooResponse.subscribe(n -> console.log("once " + n));
 
 ### Observable
+This kind of callbacks that are called zero or many time with values of type `T` looks like this…
 
     RegistrationHandler fooListener(Consumer<String> each) {…}
     RegistrationHandler subscription = fooStream(n -> console.log("each " + n));
 
-This is the most important type, this will wrap a stream of events which is where `Rx` shine! composing stream of events. Callbacks that can be called zero or many times can be represented by the `io.reactivex.Observable` type. Note that now we have added the registration handler, actually, the previous types also support it, but are less important because it unsubscribed anyway as soon as it completes. But in this case, it can live forever so the subscription lifecycle is very important.
+And can be replaced by the `Rx` type `io.reactivex.Observable<T>`. This is the most important type, this will wrap a stream of events which is where `Rx` shine! composing stream of events. Note that now we have added the registration handler, actually, the previous types also support it but are less important because it unsubscribed anyway as soon as it completes. But in this case, it can live forever so the subscription lifecycle is very important.
 
     // Wrap it using…
     Observable<String> fooListener = Observable.create(em -> em.setCancellable(fooListener(em::onNext)::remove));
