@@ -127,21 +127,95 @@ extensible: similar to operator but, if you decide to create a new one, how difi
 
 I personally hate the CompletableFuture API, specially compared to RxJava, so here there are some examples:
 
+Comparison of basic instantiation and evaluation
 ```java
 // the simplest instantiation, using already available values
 CompletableFuture<String> cDone = CompletableFuture.completedFuture("done");
 Single<String> sDone = Single.just("done");
-Single<String> sDone2 = Single.fromFuture(cDone); // yep, you can wrap it using this
-// but note that Future doesn't work in GWT by default, bc requires blocking! actually
-// this is bad even for JVM code bc CompletableFuture always forces to block to detect
-// the Future completion bc the Future has no callback API to notify the completion! 👎
-// this weird API exposes an async but eagerly created operation without value
-CompletableFuture<Void> weirdAsyncOp = CompletableFuture.runAsync(() -> out.println("done"));
-// in Rx you need various steps, but IMO is much much clear and explicit what you are trying to do
+Single<String> sDone2 = Single.fromFuture(cDone); // yep, you can wrap it
+// using this but note that Future doesn't work in GWT by default, bc requires
+// blocking! actually this is bad even for JVM code bc CompletableFuture always
+// forces to block to detect the Future completion bc the Future has no
+// callback API to notify the completion! 👎
+
+// weird API exposes an eagerly created operation executed in a thread
+CompletableFuture<String> weirdAsyncOp = CompletableFuture.supplyAsync(() -> "done");
+CompletableFuture<Void> voidOp = CompletableFuture.runAsync(() -> out.println("done"));
+// in Rx you need various steps, but IMO is much much clear and explicit
+// first you define the action, and the result is lazy and reusable
 Completable lazyAction = Completable.fromAction(() -> out.println("done"));
-// you have defined your lazy action and now you explicitly said that you want it in other thread
+// then you can configure it to be executed in a thread
 Completable lazyAsyncAction = lazyAction.subscribeOn(Schedulers.newThread());
-// NOTE! that in this line the weirdAsyncOp has already been evaluated, but the Rx actions aren't!
-// this powerful difference should be noted! you need to subscribe to fire it up!
+// and finally you need to subscribe to first it up! this is the difference
+// between eager and lazy, CompletableFuture is just a signal of work-completed
+// vs Completable that is a actual description of the work, and the work
+// doesn't start until you subscribe
 lazyAsyncAction.subscribe();
+// AND!! second subscription means, second evaluation of the action!
+lazyAsyncAction.subscribe();
+
+// the behaviour in both cases are a bit different, so you must understand it
+// to see what is the best for your use case, anyways, you can actually imitate
+// the CompletableFuture eager behaviour, IMO with a much clean code
+Single<String> eager = Single.fromFuture(commonPool().submit(() -> "done"));
+// so it is clear that you are submitting eagerly a task to the commonPool
+// but I promise 😉 laziness is your friend, lazy people always choose Rx 
+```
+Comparison of operators and combination
+```java
+CompletableFuture<String> str = CompletableFuture.completedFuture("a");
+CompletableFuture<String> str1 = CompletableFuture.completedFuture("a");
+Single<String> str$ = Single.just("a");
+Single<String> str1$ = Single.just("a");
+CompletableFuture<Integer> num = CompletableFuture.completedFuture(1);
+Single<Integer> num$ = Single.just(1);
+
+CompletableFuture<Void> allOf = CompletableFuture.allOf(str, num);
+Completable allOf$ = Single.merge(str$, num$).ignoreElements();
+
+CompletableFuture<Object> anyOf = CompletableFuture.anyOf(str, num);
+Single<? extends Serializable> anyOf$ = Single.merge(str$, num$).firstOrError();
+
+// str.obtrudeValue(…); WTF hopefully, you cannot do that shit in Rx
+
+// here there are all the method on CompletionStage removing all the `Async` 
+// variants(24!) bc it can be easily applied in Rx with the subscribeOn operator
+//<U> CompletionStage<U> thenApply(Function<? super T,? extends U> fn);
+CompletableFuture<Integer> thenApply = str.thenApply(n -> 1);
+Single<Integer> thenApply$ = str$.map(n -> 1);
+//CompletionStage<Void> thenAccept(Consumer<? super T> action);
+CompletableFuture<Void> thenAccept = str.thenAccept(n -> {/**/});
+Completable thenAccept$ = str$.doOnSuccess(n -> {/**/}).ignoreElement();
+//CompletionStage<Void> thenRun(Runnable action);
+CompletableFuture<Void> theRun = str.thenRun(() -> {/**/});
+Completable thenRun$ = str$.doOnSuccess(n -> {/**/}).ignoreElement();
+//<U,V> CompletionStage<V> thenCombine(CompletionStage<? extends U> other, BiFunction<? super T,? super U,? extends V> fn);
+CompletableFuture<String> thenCombine = str.thenCombine(num, (a, n) -> a + ":" + n);
+Single<String> thenCombine$ = str$.zipWith(num$, (a, n) -> a + ":" + n);
+//<U> CompletionStage<Void> thenAcceptBoth(CompletionStage<? extends U> other, BiConsumer<? super T, ? super U> action);
+CompletableFuture<Void> thenAcceptBoth = str.thenAcceptBoth(num, (a, n) -> {/**/});
+Completable thenAcceptBoth$ = str$.zipWith(num$, (a, n) -> a + ":" + n).ignoreElement();
+//CompletionStage<Void> runAfterBoth(CompletionStage<?> other, Runnable action);
+CompletableFuture<Void> runAfterBoth = str.runAfterBoth(num, () -> {/**/});
+Completable runAfterBoth$ = Single.merge(str$, num$).ignoreElements().doOnComplete(() -> {/**/});
+//<U> CompletionStage<U> applyToEither(CompletionStage<? extends T> other, Function<? super T, U> fn);
+CompletableFuture<String> applyToEither = str.applyToEither(str1, a -> ":" + a);
+Single<String> applyToEither$ = str$.ambWith(str1$).map(a -> ":" + a);
+//CompletionStage<Void> acceptEither (CompletionStage<? extends T> other, Consumer<? super T> action);
+CompletableFuture<Void> acceptEither = str.acceptEither(str1, a -> {/**/});
+Completable acceptEither$ = str$.ambWith(str1$).doOnSuccess(a -> {/**/}).ignoreElement();
+//CompletionStage<Void> runAfterEither(CompletionStage<?> other, Runnable action);
+CompletableFuture<Void> runAfterEither = str.runAfterEither(str1, () -> {/**/});
+Completable runAfterEither$ = str$.ambWith(str1$).ignoreElement().doOnComplete(() -> {/**/});
+//<U> CompletionStage<U> thenCompose(Function<? super T, ? extends CompletionStage<U>> fn);
+CompletableFuture<Integer> thenCompose = str.thenCompose(n -> num);
+Single<Integer> thenCompose$ = str$.flatMap(n -> num$);
+//CompletionStage<T> exceptionally(Function<Throwable, ? extends T> fn);
+CompletableFuture<String> exceptionally = str.exceptionally(e -> "e");
+Single<String> exceptionally$ = str$.onErrorReturn(e -> "e");
+//CompletionStage<T> whenComplete(BiConsumer<? super T, ? super Throwable> action);
+CompletableFuture<String> whenComplete = str.whenComplete((a, e) -> {/**/});
+Single<String> whenComplete$ = str$.doOnEvent((a, e) -> {/**/});
+//<U> CompletionStage<U> handle(BiFunction<? super T, Throwable, ? extends U> fn);
+CompletableFuture<Integer> handle = str.handle((a, e) -> 1);
 ```
