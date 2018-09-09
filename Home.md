@@ -150,7 +150,7 @@ Some other UI utils in `RxUser`:
 
 |              | Callbacks | Rx   | CompletableFuture | Promise |
 | ------------ | --------- | ---- | ----------------- | ------- |
-| sync/async   | both      | both | both              | async   |
+| sync/async   | both      | both | both              | async   |
 | eager/lazy   | eager     | both | eager             | eager   |
 | subscription | yes       | yes  | yes               | no      |
 | operators    | no        | alot | few               | few     |
