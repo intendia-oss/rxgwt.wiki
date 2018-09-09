@@ -123,9 +123,11 @@ subscription: if the callback can be canceled, and also that combination automat
 
 operators: this is directly related to productivity. Once you have the callback as one of this types, how many options do you have? the more you have the better.
 
-extensible: similar to operator but, if you decide to create a new one, how dificult is to create and apply it.
+extensible: similar to `operators` but, if you decide to create a new one, how difficult is to create and apply it.
 
-I personally hate the CompletableFuture API, specially compared to RxJava, so here there are some examples:
+### CompletableFuture
+
+I personally *am unable to understand* how people compare `CompletableFuture API` with current `RxJava2 API`. I think the problem is that JDK life cycle is too slow to be able to polish a modern API like this one. Lasts years, higher-order fluent APIs has been introduced in OOP languages like Java, and during those lasts years those APIs has evolved quickly. `Rx` started in `.Net` many years ago, probably in that language various iterations happens, later during migration to `RxJava`, the API gets reviewed again, and one more time during `RxJava1` to `RxJava2` and with the introduction of cardinality types (Completable, Single and Maybe) the current `RxJava API` is years ahead of this stalled JDK API. IMO one critical missing feature is the `lift` and `compose` methods that allow to easily extends with new operators maintaining the fluent legible API. But also the uniformity with polished naming conventions, the non-opinionated implementation and the enormous number of operator makes `RxJava` far more powerful than `CompletableFuture`. 
 
 Comparison of basic instantiation and evaluation
 ```java
@@ -134,7 +136,7 @@ CompletableFuture<String> cDone = CompletableFuture.completedFuture("done");
 Single<String> sDone = Single.just("done");
 Single<String> sDone2 = Single.fromFuture(cDone); // yep, you can wrap it
 // using this but note that Future doesn't work in GWT by default, bc requires
-// blocking! actually this is bad even for JVM code bc CompletableFuture always
+// blocking! actually, this is bad even for JVM code bc CompletableFuture always
 // forces to block to detect the Future completion bc the Future has no
 // callback API to notify the completion! 👎
 
@@ -176,7 +178,7 @@ Completable allOf$ = Single.merge(str$, num$).ignoreElements();
 CompletableFuture<Object> anyOf = CompletableFuture.anyOf(str, num);
 Single<? extends Serializable> anyOf$ = Single.merge(str$, num$).firstOrError();
 
-// str.obtrudeValue(…); WTF hopefully, you cannot do that shit in Rx
+// str.obtrudeValue(…); WTF resetting the internal state? you really don't want to do that!
 
 // here there are all the method on CompletionStage removing all the `Async` 
 // variants(24!) bc it can be easily applied in Rx with the subscribeOn operator
@@ -217,5 +219,25 @@ Single<String> exceptionally$ = str$.onErrorReturn(e -> "e");
 CompletableFuture<String> whenComplete = str.whenComplete((a, e) -> {/**/});
 Single<String> whenComplete$ = str$.doOnEvent((a, e) -> {/**/});
 //<U> CompletionStage<U> handle(BiFunction<? super T, Throwable, ? extends U> fn);
-CompletableFuture<Integer> handle = str.handle((a, e) -> 1);
+CompletableFuture<Integer> handle = str.handle((a, e) -> e == null ? 1 : 0);
+// this is the unique operator that cannot be applied out of the box, which maybe is 
+// a symptom of an unnecessary or uncommon operator that can be replaced with
+Single<Integer> handle$ = str$.map(a -> 1).onErrorReturnItem(0);
+```
+
+All of this is just to show how to migrate from `CompletableFuture` to `RxJava` but
+you should realize that, if you try the other way around is almost impossible. I mean,
+`RxJava` start from here, and it has much more operators. For example, I have skipped
+all the `async` variants because `RxJava` is able to imitate and extends it, e.g.:
+```java
+Scheduler UI = Schedulers.single(); // this imitates the UI event loop
+Single.fromCallable(() -> range(0, 100000).count())//executed in computation scheduler
+        .subscribeOn(Schedulers.computation()).observeOn(UI)
+        .subscribe(result -> {/**/});//executed in the UI event loop
+```
+
+Also, timing operators are pretty useful and difficult to apply in `CompletableFuture`, e.g.:
+```java
+// this will throws a timeout if it takes longer thant 5sec
+Single.fromCallable(() -> range(0, 100000).count()).timeout(5, SECONDS);
 ```
