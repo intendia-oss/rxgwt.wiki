@@ -138,9 +138,21 @@ Some other UI utils in `RxUser`:
 
 ## Requests
 
-**`com.intendia.rxgwt2.user.RxUser`**
+UI is the primary source of events, but almost always those events end up producing requests. So having a `Rx` service layer is critical to be able to write nice descriptive `Rx` code. This lib includes various helpers and there are various external libs that already creates `Rx` friendly APIs. But if you have any doubt on how to adapt your service layer to `Rx` do not hesitate to ask for help in the [gitter channel](https://gitter.im/intendia-oss/rxjava-gwt)!
+
+**`com.intendia.rxgwt2.user.RxUser`** Utility included in this library to wrap `gwt-user` request into `Rx`.
+
 `Single<Response> fromRequest(RequestBuilder requestBuilder)`: Wraps a `RequestBuilder` into a `Single<Response>`.
+
 `Single<Response> get(String url)`: Configures a `GET url` `RequestBuilder` and wraps it into a `Single<Response>`.
+
+There are various libs that generates `Rx` friendly services:
+* [AutoREST](https://github.com/intendia-oss/autorest) creates REST clients using JAX-RS interfaces.
+* [AutoRPC GWT](https://github.com/intendia-oss/autorpc-gwt) creates the GWT-RPC Rx interfaces.
+
+This lib does not include a specific utility to wrap the modern native `fetch API`, but as this API uses native `Promises` you can use `com.intendia.rxgwt2.elemental2.RxElemental2.fromPromise` to wrap it as a `Single`. Neither contains a native `XmlHttpRequest` adapter, it is not included because a nice API might be a bit out of scope for this project, but you can gets inspired by the [`AutoREST` implementation](https://github.com/intendia-oss/autorest/blob/master/gwt/src/main/java/com/intendia/gwt/autorest/client/RequestResourceBuilder.java) based on `elemental2` `XmlHttpRequest` type to create your own adapter.
+
+If non of this is your case, you can always wrap it using a callback based wrapper as explained in the `callbacks` section.
 
 ## Schedulers
 
