@@ -99,7 +99,48 @@ Disposable subscription = fooListener.subscribe(n -> console.log("each " + n));
 
 This project adds a lot of helpers to create streams of UI events divided by modules.
 
+**`com.intendia.rxgwt2.user.RxHandlers`**
+Contains utils to subscribe to all the GWT SDK `HasXxxHandlers` types, e.g.:
+```java
+Button btn = new Button();
+Observable<ClickEvent> click$ = RxHandlers.click(btn);
+```
+
+**`com.intendia.rxgwt2.user.RxEvents`**
+Similar to `RxHandlers` but only requires the existence of `DomEvent.Type` and can only be applied to `Widget`. This is useful because sometimes the widget does not implement the `HasXxxHandlers`, e.g.:
+```java
+Button btn = new Button();
+Observable<ClickEvent> click$ = RxEvents.click(btn);
+```
+
+**`com.intendia.rxgwt2.elemento.RxElemento`**
+This uses the native `addEventListener` and uses `elemento` typed event to get a user-friendly type-safe API. There are 2 more variants, one for `elemental1` and another for `elemental2`, the first one should be considered obsolete, but if you are still using `elemental1` you can use it. And the second one is useless because the `elemento` API is the same but type-safe. A simple example use:
+```java
+HTMLDivElement div = Elements.div().get();
+Observable<MouseEvent> click$ = RxElemento.fromEvent(div, EventType.click);
+```
+
+**`com.intendia.rxgwt2.user.RxUser`**
+Here there are some more utilities for the `gwt-user` lib. Various of this utils are about value changes and follow a naming convention, method starting with `bind` means that it always emits a first item on subscription. So for example:
+```java
+TextBox textBox = new TextBox();
+Observable<ValueChangeEvent<String>> change$ = RxHandlers.valueChange(textBox);
+Observable<Optional<String>> bindChangeOpt$ = RxUser.bindValueChange(textBox);
+Observable<String> bindChange$ = RxUser.bindValueChangeOr(textBox, "");
+```
+The first observable `change$` will emit the first item when the `TextBox` changes, OTOH `bindChangeOpt$` will emit the first value inmediately after subscription. It return an `Optional` because you cannot emmit `null` values. The third variant sets a default value so you can avoid the `Optional` wrapper.
+
+Some other UI utils in `RxUser`:
+* bindSetSelectionChange, bindSingleSelectionChange
+* bindValueChange, bindValueChangeOr
+* keyDown, keyPress
+* windowClose, windowClosing, windowResize, windowScroll
+
 ## Requests
+
+**`com.intendia.rxgwt2.user.RxUser`**
+`Single<Response> fromRequest(RequestBuilder requestBuilder)`: Wraps a `RequestBuilder` into a `Single<Response>`.
+`Single<Response> get(String url)`: Configures a `GET url` `RequestBuilder` and wraps it into a `Single<Response>`.
 
 ## Schedulers
 
