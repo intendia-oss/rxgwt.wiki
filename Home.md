@@ -228,7 +228,8 @@ Single<Integer> handle$ = str$.map(a -> 1).onErrorReturnItem(0);
 All of this is just to show how to migrate from `CompletableFuture` to `RxJava` but
 you should realize that, if you try the other way around is almost impossible. I mean,
 `RxJava` start from here, and it has much more operators. For example, I have skipped
-all the `async` variants because `RxJava` is able to imitate and extends it, e.g.:
+all the `CompletableFuture` `async` variants because `RxJava` is much more flexible,
+and allow to configure the scheduling more precisely, e.g.:
 ```java
 Scheduler UI = Schedulers.single(); // this imitates the UI event loop
 Single.fromCallable(() -> range(0, 100000).count())//executed in computation scheduler
