@@ -210,8 +210,8 @@ CompletableFuture<Void> voidOp = CompletableFuture.runAsync(() -> out.println("d
 Completable lazyAction = Completable.fromAction(() -> out.println("done"));
 // then you can configure it to be executed in a thread
 Completable lazyAsyncAction = lazyAction.subscribeOn(Schedulers.newThread());
-// and finally you need to subscribe to first it up! this is the difference
-// between eager and lazy, CompletableFuture is just a signal of work-completed
+// and finally you need to subscribe to fire it up! this is the difference between
+// eager(hot) and lazy(cold), CompletableFuture is just a signal of work-completed
 // vs Completable that is a actual description of the work, and the work
 // doesn't start until you subscribe
 lazyAsyncAction.subscribe();
