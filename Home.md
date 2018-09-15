@@ -175,6 +175,7 @@ Exposing the API using each strategy has some advantages and some limitations. `
 | hot/cold     | both¹     | eager             | eager   | both¹    | 
 | cancelable   | yes²      | yes               | no      | yes      | 
 | cardinality  | many      | one               | one     | many     |
+
 (1) Depends on the implementation, usually documented in the API. This is a good thing as you can use the same strategy for both cases.
 (2) It is pretty common that callbacks-based APIs returns a subscription handler that can be called to cancel the subscription. But it is not always available because it is not mandatory.
 
