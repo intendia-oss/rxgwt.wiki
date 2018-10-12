@@ -169,19 +169,20 @@ Comparison of common strategies of the `Observer` pattern in java with the objec
 
 Exposing the API using each strategy has some advantages and some limitations. `callbacks` is the comparison baseline, all other are utils to improve callbacks-based APIs. 
 
-|              | Callbacks | CompletableFuture | Promise | Rx types | 
-| ------------ | --------- | ----------------- | ------- | -------- |
-| sync/async   | both¹     | both              | async   | both¹    | 
-| hot/cold     | both¹     | eager             | eager   | both¹    | 
-| cancelable   | yes²      | yes               | no      | yes      | 
-| cardinality  | many      | one               | one     | many     |
+|              | Callbacks | CompletableFuture | Promise    | Rx types | 
+| ------------ | --------- | ----------------- | ---------- | -------- |
+| sync/async   | both¹     | both              | async      | both¹    | 
+| hot/cold     | both¹     | eager(hot)        | eager(hot) | both¹    | 
+| cancelable   | yes²      | yes               | no         | yes      | 
+| cardinality  | many      | one               | one        | many     |
 
 (1) Depends on the implementation, usually documented in the API. This is a good thing as you can use the same strategy for both cases.
-(2) It is pretty common that callbacks-based APIs returns a subscription handler that can be called to cancel the subscription. But it is not always available because it is not mandatory.
+
+(2) Callbacks-based APIs might implement cancelations returning a subscription handler that can be called to cancel the subscription or exposing a `removeCallback` method that you need to pass the callback again to remove it.
 
 *sync/async*: can be evaluated synchronous or asynchronous. This might have usability or performance implications, it really depends on the situations but being non-opinionated (support both cases) is better. 
 
-*hot/cold*: if the producer is created on subscription. This might be better or worst depending on the use case, it might be useful or it might improve performance, but it depends on each use case. Supporting both options in a non-opinionated API is the again better.
+*hot/cold*: cold if the producer is created on subscription (aka. lazy), hot is when the observable closes over the producer (aka. eager). This might be better or worst depending on the use case, it might be useful or it might improve performance, but it depends on each use case. So an alternative is better if it supports both options in a non-opinionated API. [You want a HOT observable when you don’t want to create your producer over and over again.](https://medium.com/@benlesh/hot-vs-cold-observables-f8094ed53339) 
 
 *cancelable*: if the callback can be canceled, and also that combination automatically chain this subscription. I.e. if you combine A with B, if you unsubscribe B then A should be handled accordingly.
 
