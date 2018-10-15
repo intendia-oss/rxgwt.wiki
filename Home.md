@@ -156,6 +156,23 @@ If non of this is your case, you can always wrap it using a callback based wrapp
 
 ## Schedulers
 
+GWT exposes:
+* **com.google.gwt.core.client.Scheduler**: The `scheduleFinally` command has some limitations and it might be considered deprecated, won't be available in J2CL, so just ignore it. For deferred commands use `io.reactivex.schedulers.Schedulers#newThread`. This might be weird because there is just one thread, but IMO this is a nice smooth solution to make it the core shareable between client and server side. You should actually use the scheduler that better match your intention (between single, computation, io, trampoline or newThread), currently all implementations are pretty similar, but using the right one makes your code more expressive, it will work in client and server side and it might benefits for performance improvements in future releases of rxjava-gwt.
+* **com.google.gwt.user.client.Timer**: this can be imitated using the `timer` (emit a tick on timeout) or `interval` (emit a tick on each timeout) operators. Those operators are available in each rx type.
+* animation or idle schedulers: I do not recommend to reference it directly, this will make your code client only compatible, but if you know what you are doing you can also use `GwtSchedulers` a utility class similar to `Schedulers` but with some client only specific schedulers including the native `animationFrame` and `requestIdle` rx adapted schedulers.
+
+Although you can use the rx schedulers directly, this is also not recommended. Rx schedulers are applied to rx types using the `subscribeOn`, `observeOn` and `disposeOn` operators. Each one will apply the specified scheduler on that phase. This operator composition strategy makes it super flexible, so for example, if you want to process a big list of elements applying some expensive computation, reducing it and finally paint the result in a canvas using the annimationFrame you can do:
+```java
+Observable.just(1,2,3,4) // this should be is a "big" list of elemnts
+        .buffer(2) // group by reasonable size so the ui do not get lock
+        .observeOn(Schedulers.computation()) // each buck in an new eventLoop
+        .map(buck -> /*some expensive operation that returns a number*/1)
+        .scan(0, (n, acc) -> n + acc) // progressively accumulate
+        .throttleLatest(2, SECONDS) // but only emit each 2 second (deferred)
+        .observeOn(GwtSchedulers.animationFrame()) // then apply the animationFrame
+        .subscribe(sum -> {/*e.g. update a canvas with the sum*/});
+```
+
 ## Other
 
 ## Comparison
